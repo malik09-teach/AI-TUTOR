@@ -1,0 +1,5 @@
+{
+  "graphs": {
+    "tutor": "./agent/graph.py:graph"
+  }
+}

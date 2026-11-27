@@ -1,0 +1,5 @@
+# pyproject configuration
+[project]
+name = "ai-tutor-flat"
+version = "0.1.0"
+# Dependencies: langgraph, langchain-huggingface, langmem, pydantic-settings, faiss-cpu
