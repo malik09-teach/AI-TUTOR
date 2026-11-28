@@ -1,0 +1,20 @@
+# Core Orchestration & Memory
+langgraph>=0.2.60
+langgraph-checkpoint-sqlite>=2.0.0
+langchain-core>=0.3.30
+
+# Hugging Face & RAG Integrations
+langchain-huggingface>=0.1.2
+langchain-community>=0.3.15
+langchain-text-splitters>=0.3.5
+huggingface-hub>=0.27.0
+sentence-transformers>=3.3.0
+faiss-cpu>=1.9.0
+
+# Configuration, Validation & Typing
+pydantic>=2.10.0
+pydantic-settings>=2.7.0
+typing-extensions>=4.12.0
+
+# Prototype UI
+streamlit>=1.41.0
