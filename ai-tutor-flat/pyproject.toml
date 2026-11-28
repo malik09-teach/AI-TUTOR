@@ -1,5 +1,20 @@
-# pyproject configuration
+# Dependencies: langgraph, langchain-huggingface, langmem, pydantic-settings, faiss-cpu
 [project]
 name = "ai-tutor-flat"
 version = "0.1.0"
-# Dependencies: langgraph, langchain-huggingface, langmem, pydantic-settings, faiss-cpu
+description = "Adaptive Socratic AI Tutor powered by LangGraph and Hugging Face"
+requires-python = ">=3.11"
+dependencies = [
+    "langgraph>=0.2.60",
+    "langgraph-checkpoint-sqlite>=2.0.0",
+    "langchain-core>=0.3.30",
+    "langchain-huggingface>=0.1.2",
+    "langchain-community>=0.3.15",
+    "langchain-text-splitters>=0.3.5",
+    "huggingface-hub>=0.27.0",
+    "sentence-transformers>=3.3.0",
+    "faiss-cpu>=1.9.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+    "streamlit>=1.41.0",
+]

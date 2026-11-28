@@ -1,1 +1,1 @@
-# Placeholder package marker
+"""Adaptive Socratic AI Tutor package."""

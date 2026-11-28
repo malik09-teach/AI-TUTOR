@@ -1,5 +1,9 @@
 {
+  "dependencies": [
+    "."
+  ],
   "graphs": {
-    "tutor": "./agent/graph.py:graph"
-  }
+    "tutor": "./agent/graph.py:studio_graph"
+  },
+  "env": ".env"
 }
