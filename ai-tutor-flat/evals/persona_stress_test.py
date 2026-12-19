@@ -1,7 +1,5 @@
-# Placeholder for persona stress tests
-# Simulate student interactions for evaluation
-from langchain_core.messages import HumanMessage
 from agent.graph import get_tutor_app
+from agent.nodes import _get_msg_text
 
 CONFUSED_STUDENT_TURNS = [
     "Why does my Python loop `for i in range(5): print(i)` stop at 4? Shouldn't it print 5?",
@@ -20,7 +18,7 @@ def run_stress_test() -> None:
 
         result = app.invoke(
             {
-                "messages": [HumanMessage(content=msg)],
+                "messages": [{"role": "user", "content": msg}],
                 "student_id": "student_alex",
                 "current_topic": "Python for-loops and range()",
             },
@@ -28,7 +26,7 @@ def run_stress_test() -> None:
         )
 
         print(f"\n[Strategy Selected]: {result['diagnosis'].get('chosen_strategy')}")
-        print(f"[AI Tutor]: {result['messages'][-1].content}")
+        print(f"[AI Tutor]: {_get_msg_text(result['messages'][-1])}")
 
     profile = store.get(("students", "student_alex"), "profile")
     print("\n--- UPDATED LONG-TERM STUDENT PROFILE ---")

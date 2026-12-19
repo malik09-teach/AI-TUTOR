@@ -1,16 +1,31 @@
 import json
 import re
-from langchain_core.messages import HumanMessage, SystemMessage
+from typing import Any
 from langchain_core.runnables import RunnableConfig
 from langgraph.store.base import BaseStore
 
 from agent.schemas import DiagnosisOutput, StudentProfile, TurnState
-from agent.providers import get_tutor_llm, get_router_llm, get_reranker, load_vector_store
+from agent.providers import get_tutor_llm, get_router_llm, load_vector_store
 from agent.prompts import BASE_TEACHER_PERSONA, STRATEGY_INSTRUCTIONS, DIAGNOSTIC_SYSTEM_PROMPT
 
 
 def _profile_namespace(student_id: str) -> tuple[str, str]:
     return ("students", student_id)
+
+
+def _get_msg_role(msg: Any) -> str:
+    """Safely extracts normalized role ('user' or 'assistant') from dicts or message objects."""
+    if isinstance(msg, dict):
+        role = msg.get("role") or msg.get("type", "user")
+    else:
+        role = getattr(msg, "type", "user")
+    return "user" if role in ("user", "human") else "assistant"
+
+
+def _get_msg_text(msg: Any) -> str:
+    """Safely extracts string content from dicts or message objects."""
+    content = msg.get("content", "") if isinstance(msg, dict) else getattr(msg, "content", "")
+    return content if isinstance(content, str) else str(content)
 
 
 def recall_memory(state: TurnState, config: RunnableConfig, *, store: BaseStore) -> dict:
@@ -26,26 +41,21 @@ def recall_memory(state: TurnState, config: RunnableConfig, *, store: BaseStore)
 
 
 def fetch_curriculum(state: TurnState) -> dict:
-    """Retrieves top syllabus chunks and grades relevance via CrossEncoder."""
+    """Retrieves top syllabus chunks using FAISS similarity scores."""
     vector_store = load_vector_store()
     if vector_store is None:
-        return {"curriculum_context": "No external syllabus indexed yet; teach from first principles.", "curriculum_relevant": False}
+        return {
+            "curriculum_context": "No external syllabus indexed yet; teach from first principles.",
+            "curriculum_relevant": False,
+        }
 
     last_user_msg = next(
-        (m.content for m in reversed(state["messages"]) if isinstance(m, HumanMessage)),
+        (_get_msg_text(m) for m in reversed(state["messages"]) if _get_msg_role(m) == "user"),
         "",
     )
     query = f"{state.get('current_topic', '')}: {last_user_msg}".strip()
-    docs = vector_store.similarity_search(query, k=4)
-    if not docs:
-        return {"curriculum_context": "", "curriculum_relevant": False}
-
-    reranker = get_reranker()
-    pairs = [[query, d.page_content] for d in docs]
-    scores = reranker.predict(pairs)
-
-    ranked = sorted(zip(scores, docs), key=lambda x: x[0], reverse=True)
-    top_chunks = [doc.page_content for score, doc in ranked[:2] if score > 0.2]
+    results = vector_store.similarity_search_with_relevance_scores(query, k=3)
+    top_chunks = [doc.page_content for doc, score in results if score > 0.35]
 
     if not top_chunks:
         return {
@@ -54,12 +64,11 @@ def fetch_curriculum(state: TurnState) -> dict:
         }
     return {"curriculum_context": "\n\n---\n\n".join(top_chunks), "curriculum_relevant": True}
 
-
 def diagnose_turn(state: TurnState) -> dict:
     """Classifies misconception type, confusion level, and next teaching strategy."""
     router_llm = get_router_llm()
     recent_history = "\n".join(
-        f"{m.type.upper()}: {m.content}" for m in state["messages"][-6:]
+        f"{_get_msg_role(m).upper()}: {_get_msg_text(m)}" for m in state["messages"][-6:]
     )
     prompt = (
         f"Topic: {state.get('current_topic', 'General')}\n"
@@ -68,15 +77,17 @@ def diagnose_turn(state: TurnState) -> dict:
     )
 
     response = router_llm.invoke([
-        SystemMessage(content=DIAGNOSTIC_SYSTEM_PROMPT),
-        HumanMessage(content=prompt),
+        {"role": "system", "content": DIAGNOSTIC_SYSTEM_PROMPT},
+        {"role": "user", "content": prompt},
     ])
 
-    raw_text = response.content if isinstance(response.content, str) else str(response.content)
+    raw_text = _get_msg_text(response)
     match = re.search(r"\{.*\}", raw_text, re.DOTALL)
     try:
-        parsed = DiagnosisOutput.model_validate_json(match.group(0)) if match else DiagnosisOutput(
-            error_type="none", confusion_level=2, chosen_strategy="socratic_hint"
+        parsed = (
+            DiagnosisOutput.model_validate_json(match.group(0))
+            if match
+            else DiagnosisOutput(error_type="none", confusion_level=2, chosen_strategy="socratic_hint")
         )
     except Exception:
         parsed = DiagnosisOutput(error_type="none", confusion_level=2, chosen_strategy="socratic_hint")
@@ -103,8 +114,16 @@ def teach_student(state: TurnState) -> dict:
         f"CURRICULUM REFERENCE:\n{state.get('curriculum_context', '')}"
     )
 
-    reply = tutor_llm.invoke([SystemMessage(content=system_prompt), *state["messages"][-10:]])
-    return {"messages": [reply]}
+    formatted_history = [
+        {"role": _get_msg_role(m), "content": _get_msg_text(m)}
+        for m in state["messages"][-10:]
+    ]
+
+    reply = tutor_llm.invoke([
+        {"role": "system", "content": system_prompt},
+        *formatted_history,
+    ])
+    return {"messages": [{"role": "assistant", "content": _get_msg_text(reply)}]}
 
 
 def save_memory(state: TurnState, config: RunnableConfig, *, store: BaseStore) -> dict:
@@ -121,7 +140,6 @@ def save_memory(state: TurnState, config: RunnableConfig, *, store: BaseStore) -
     if mastered:
         if mastered not in profile.mastered_topics:
             profile.mastered_topics.append(mastered)
-        # Prune resolved struggles matching the mastered concept
         profile.active_struggles = [
             s for s in profile.active_struggles if mastered.lower() not in s.lower()
         ]

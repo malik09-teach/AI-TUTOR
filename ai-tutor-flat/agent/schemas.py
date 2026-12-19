@@ -1,10 +1,6 @@
-# Schemas placeholder
-# Define TurnState and StudentMemory models here
-from typing import Annotated, Literal
-from typing_extensions import TypedDict
+from typing import Literal
 from pydantic import BaseModel, Field
-from langchain_core.messages import AnyMessage
-from langgraph.graph.message import add_messages
+from langgraph.graph import MessagesState
 
 
 StrategyType = Literal[
@@ -49,10 +45,9 @@ class StudentProfile(BaseModel):
     preferred_strategy: StrategyType = "socratic_hint"
 
 
-class TurnState(TypedDict):
+class TurnState(MessagesState):
     """Short-term graph state tracked across a tutoring session."""
 
-    messages: Annotated[list[AnyMessage], add_messages]
     student_id: str
     current_topic: str
     student_profile: dict

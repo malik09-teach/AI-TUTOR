@@ -1,1 +1,3 @@
 venvagents
+.env
+.env.example

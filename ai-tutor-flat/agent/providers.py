@@ -1,10 +1,7 @@
-# Providers placeholder
-# Define HuggingFace model wrappers, embeddings, etc.
 from functools import lru_cache
 from pathlib import Path
-from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint, HuggingFaceEmbeddings
+from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint, HuggingFaceEndpointEmbeddings
 from langchain_community.vectorstores import FAISS
-from sentence_transformers import CrossEncoder
 from agent.settings import get_settings
 
 
@@ -38,15 +35,13 @@ def get_router_llm() -> ChatHuggingFace:
 
 
 @lru_cache
-def get_embeddings() -> HuggingFaceEmbeddings:
+def get_embeddings() -> HuggingFaceEndpointEmbeddings:
+    """Cloud-hosted embeddings via Hugging Face API (no local PyTorch required)."""
     settings = get_settings()
-    return HuggingFaceEmbeddings(model_name=settings.embedding_model_id)
-
-
-@lru_cache
-def get_reranker() -> CrossEncoder:
-    settings = get_settings()
-    return CrossEncoder(settings.reranker_model_id)
+    return HuggingFaceEndpointEmbeddings(
+        model=settings.embedding_model_id,
+        huggingfacehub_api_token=settings.huggingfacehub_api_token,
+    )
 
 
 def load_vector_store() -> FAISS | None:
